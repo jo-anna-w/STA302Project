@@ -60,7 +60,7 @@ data$bc1PTS <- bcPower(data$PTS + 1, -1/3)
 model3 <- lm(lnSalary ~ G + GS + bc1FT + TRB + bc1AST + bc1TOV + STL + BLK + PF + bc1PTS + lnviews + Play + lnviews:Play, data=data)
 summary(model3)
 
-#install.packages("car")
+
 library(car)
 vif(model3)
 e_hat3 <- resid(model3)
@@ -128,7 +128,6 @@ plot(e_hatf ~ data[,i], ylab="Residuals", xlab= i)
 
 ```{r}
 #apply box-cox on predictors(TRB, AST, BLK, PTS, mean_views) to fix the constant variance issues
-#install.packages("car")
 library(car)
 #summary(powerTransform(cbind(data[,c('TRB','TOV','BLK', 'PTS', 'mean_views')] + 1)))
 

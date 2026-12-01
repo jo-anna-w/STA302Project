@@ -5,7 +5,7 @@ date: "2026-10-29"
 ---
 
 ```{r}
-data <- read.csv("NBA_final (1).csv")
+data <- read.csv("nba_final.csv")
 #summary(data)
 data$Play <- as.factor(data$Play)
 data <- data[complete.cases(data[, c(8,9,10,21,26,27,28,29,30,31,32,33,34,45)]), ]
@@ -45,7 +45,7 @@ data$lnviews <- log(data$mean_views)
 
 ```{r}
 #apply box-cox on predictors(FT, TRB, AST, TOV, PTS) to fix the constant variance issues
-#install.packages("car")
+install.packages("car")
 library(car)
 #summary(powerTransform(cbind(data[,c('FT','TRB','AST','TOV', 'PTS')] + 1)))
 
@@ -233,3 +233,104 @@ ggplot(data, aes(x = bcViews, y = lnSalary, colour = Play, shape = Play)) +
   theme_classic()
 ```
 
+```{r}
+#validate model with LOOCV
+Y = lnSalary
+Yhat = final_model2$fitted.values
+H = hatvalues(final_model2)
+
+CV_n = mean(((Y-Yhat)/(1-H))^2)
+CV_n
+```
+
+```{r}
+#compare this value with above value, if similar then validated
+summary(final_model2)$sigma^2*1209/1218
+
+```
+
+```{r}
+#follow format from worksheet 8 to look into outlier group
+n <- nrow(data)
+p <- length(coef(model3))-1
+
+# leverage cutoff
+hcut <- 2*(p+1)/n
+
+# cook's distance cutoff
+cookcut <- qf(0.5, p+1, n-p-1)
+
+# dffits cutoff
+fitcut <- 2*sqrt((p+1)/n)
+
+# dfbeta cutoff
+betacut <- 2/sqrt(n)
+```
+
+```{r}
+# leverage statistic
+h_ii <- hatvalues(model3)
+
+# standardized residuals
+r_i <- rstandard(model3)
+
+# cook's distance 
+D_i <- cooks.distance(model3)
+
+# dffits
+dffits_i <- dffits(model3)
+
+# dfbetas
+dfbetas_i <- dfbetas(model3)
+```
+
+```{r,eval=F}
+# which observations are leverage points?
+which(h_ii > hcut)
+
+# which observations are regression outliers?
+which(r_i > 4 | r_i < -4)
+
+# which observations are influential by cook's distance?
+which(D_i > cookcut)
+
+# which observations are influential by dffits?
+which(abs(dffits_i) > fitcut)
+
+# which observations are influential by dfbetas?
+for(i in 1:8){
+  print(paste0("Beta ", i-1))
+  print(which(abs(dfbetas_i[,i]) > betacut))    # this checks all betas in a loop
+}
+```
+
+```{r}
+# often repeated numbers in list above 440, 462, 488, 503, 578, 602, 610, 642, 678, 747, 748, 781, 790, 942, 1019, 1168, 1179, 1403
+#print a few to investigate
+print(data[440,])
+print(data[462,])
+print(data[747,])
+print(data[1168,])
+```
+
+```{r}
+#the ones above seem like they could be in the problematic group but not totally convinced, look at group as whole
+problem <- data[c(440, 462, 488, 503, 578, 602, 610, 642, 678, 747, 748, 781, 790, 942, 1019, 1168, 1179, 1403),]
+logsalary <- log(problem$Salary)
+print(logsalary)
+print(problem)
+```
+
+```{r}
+#PROBLEMS: THESE SALARYS ARE TOO HIGH AND TOO MANY OF THESE PLAYERS ARE PLAYING TOO MUCH
+#ones above are problematic points but not in the group of focues, more like singular outliers/leverage points which we can't do anything about
+#find the players with low salary and low games started because that is the main attribute of people in the problematic group
+which(lnSalary<12 & data$GS<15)
+```
+
+```{r}
+#all numbers above appear in the list of all influential points so going to use them to diagnose the problematic group
+moreproblems <- data[c(398,405,417,437,452,472,477,496,517,555,563,564,594,608,620,635,657,662,691,743,779,820,826,850,880,891,923,924,1009,1018,1052,1159,1177,1196,1215), ]
+print(moreproblems)
+```
+This list contains many players who were very young in the nba when this data was collected, played for a few years in the nba, didn't get too much playing time but did make contributions. The model takes these contributions and assumes a higher salary but they were getting paid rookie numbers.

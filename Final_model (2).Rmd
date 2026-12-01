@@ -1,0 +1,243 @@
+---
+title: "STA302_project - FINAL model"
+output: html_document
+date: "2026-10-29"
+---
+
+```{r}
+data <- read.csv("NBA_final (1).csv")
+#summary(data)
+data$Play <- as.factor(data$Play)
+data <- data[complete.cases(data[, c(8,9,10,21,26,27,28,29,30,31,32,33,34,45)]), ]
+dim(data)
+```
+
+```{r, fig.width=10, fig.height=4.5}
+# Put both plots side by side: 1 row, 2 columns
+par(mfrow = c(1, 2))
+
+hist(data$mean_views,
+     main = "Distribution of Mean Daily Views on Wikipedia",
+     xlab = "Mean Daily Views on Wikipedia",
+     ylab = "Frequency",
+     col = "lightblue",
+     breaks = 200,
+     xlim = c(0, 10000))
+
+# 2. Salary, leaving out the top 1% to shorten the tail
+cap_s <- quantile(data$Salary, 0.99, na.rm = TRUE)
+hist(data$Salary[data$Salary <= cap_s] / 1e6,
+     main = "Distribution of Salary",
+     xlab = "Salary (million USD)",
+     ylab = "Frequency",
+     col = "lightblue",
+     breaks = 30)
+
+# Go back to one plot per figure
+par(mfrow = c(1, 1))
+```
+
+
+```{r}
+#log transformation cause the data is right skewed
+data$lnSalary <- log(data$Salary)
+data$lnviews <- log(data$mean_views)
+```
+
+```{r}
+#apply box-cox on predictors(FT, TRB, AST, TOV, PTS) to fix the constant variance issues
+#install.packages("car")
+library(car)
+#summary(powerTransform(cbind(data[,c('FT','TRB','AST','TOV', 'PTS')] + 1)))
+
+#apply transfromations on each variable based on results above
+data$bc1FT <- bcPower(data$FT + 1, -1/2)
+data$bc1AST <- bcPower(data$AST + 1, -1/3)
+data$bc1TOV <- bcPower(data$TOV + 1, -1/3)
+data$bc1PTS <- bcPower(data$PTS + 1, -1/3)
+```
+```{r}
+#fit a new model using transformed response and predictors
+model3 <- lm(lnSalary ~ G + GS + bc1FT + TRB + bc1AST + bc1TOV + STL + BLK + PF + bc1PTS + lnviews + Play + lnviews:Play, data=data)
+summary(model3)
+
+#install.packages("car")   # run once
+library(car)
+vif(model3)
+e_hat3 <- resid(model3)
+y_hat3 <- fitted(model3)
+```
+```{r, echo=F, fig.width=8, fig.height=11}
+par(mfrow=c(4,3))
+plot(data$lnSalary ~ y_hat3, ylab="lnSalary", xlab="Fitted")
+plot(e_hat3 ~ y_hat3, ylab="Residuals", xlab="Fitted")
+```
+
+
+```{r, echo=F, fig.width=8, fig.height=10}
+par(mfrow = c(3, 3))
+
+for(i in c("G","GS","bc1FT","TRB","bc1AST","STL","BLK","bc1TOV","PF","bc1PTS","lnviews")){
+plot(e_hat3 ~ data[,i], ylab="Residuals", xlab= i)
+}
+```
+```{r, echo=F, fig.width=3, fig.height=4}
+qqnorm(e_hat3)
+qqline(e_hat3)
+```
+
+
+```{r}
+#stepwise selection
+library(MASS)
+stepAIC(model3, direction = "both", k=2)
+```
+
+```{R}
+#The final model without transformation.
+final_model <- lm(Salary ~ G + GS + PTS + TRB + TOV + BLK + 
+    mean_views + Play + mean_views:Play, data = data)
+
+summary(final_model)
+e_hatf <- resid(final_model)
+y_hatf <- fitted(final_model)
+```
+
+
+
+
+
+
+
+
+
+```{r, echo=F, fig.width=8, fig.height=11}
+par(mfrow=c(4,3))
+plot(data$Salary ~ y_hatf, ylab="Salary", xlab="Fitted")
+plot(e_hatf ~ y_hatf, ylab="Residuals", xlab="Fitted")
+```
+
+
+```{r, fig.width=14, fig.height=14}
+png("pairs_plot.png", width = 800, height = 800, res = 100)
+pairs(data[, c("G","GS","TRB","AST","BLK","PTS","mean_views")])
+dev.off()
+```
+
+
+```{r, echo=F, fig.width=8, fig.height=7}
+par(mfrow = c(2, 2))
+
+for(i in c("TRB","TOV","BLK","PTS")){
+plot(e_hatf ~ data[,i], ylab="Residuals", xlab= i)
+}
+```
+
+```{r}
+#apply box-cox on predictors(TRB, AST, BLK, PTS, mean_views) to fix the constant variance issues
+#install.packages("car")
+library(car)
+#summary(powerTransform(cbind(data[,c('TRB','TOV','BLK', 'PTS', 'mean_views')] + 1)))
+
+#apply transfromations on each variable based on results above
+data$bcTRB <- bcPower(data$TRB + 1, 0) #log
+data$bcTOV <- bcPower(data$TOV + 1, -1/2)
+data$bcBLK <- bcPower(data$BLK + 1, -2) 
+data$bcPTS <- bcPower(data$PTS + 1, 0) 
+data$bcViews <- bcPower(data$mean_views, 0) #log 
+```
+
+
+```{R}
+#THE FINAL MODEL WITH TRANSFORMED PREDICTORS
+final_model2 <- lm(lnSalary ~ G + GS + bcPTS + bcTRB + bcTOV + bcBLK + 
+                      bcViews + Play + bcViews:Play, data = data)
+
+summary(final_model2)
+e_hatf2 <- resid(final_model2)
+y_hatf2 <- fitted(final_model2)
+
+extractAIC(final_model2, k=2)[2]
+
+vif(final_model2)
+```
+
+```{r, echo=F, fig.width=8, fig.height=11}
+par(mfrow=c(4,3))
+plot(data$lnSalary ~ y_hatf2, ylab="lnSalary", xlab="Fitted")
+plot(e_hatf2 ~ y_hatf2, ylab="Residuals", xlab="Fitted")
+```
+
+
+```{r, echo=F, fig.width=10, fig.height=4.5}
+par(mfrow = c(1, 2))
+
+plot(e_hatf ~ y_hatf,
+     main = "Before",
+     ylab = "Residuals", xlab = "Fitted")
+abline(h = 0, col = "red", lty = 2)
+
+plot(e_hatf2 ~ y_hatf2,
+     main = "After",
+     ylab = "Residuals", xlab = "Fitted")
+abline(h = 0, col = "red", lty = 2)
+
+# Vertical line separating the two plots (drawn down the middle of the figure)
+par(xpd = NA)
+segments(x0 = grconvertX(0.5, "ndc", "user"),
+         y0 = grconvertY(0.05, "ndc", "user"),
+         y1 = grconvertY(0.95, "ndc", "user"),
+         lwd = 2, col = "grey40")
+
+par(mfrow = c(1, 1), xpd = FALSE)
+```
+
+```{r, fig.width=14, fig.height=14}
+png("pairs_plot.png", width = 800, height = 800, res = 100)
+pairs(data[, c("G","GS","bcTRB","bcTOV","bcBLK","bcPTS","bcViews")])
+dev.off()
+```
+
+
+```{r, echo=F, fig.width=8, fig.height=7}
+par(mfrow = c(2, 2))
+
+for(i in c("bcTRB","bcTOV","bcBLK","bcPTS")){
+plot(e_hatf2 ~ data[,i], ylab="Residuals", xlab= i)
+}
+```
+
+```{r, echo=F, fig.width=9, fig.height=5}
+par(mfrow = c(1, 2))
+
+qqnorm(e_hatf, main = "Before")
+qqline(e_hatf, col = "red", lty = 2)
+
+qqnorm(e_hatf2, main = "After")
+qqline(e_hatf2, col = "red", lty = 2)
+
+# Vertical line separating the two plots
+par(xpd = NA)
+segments(x0 = grconvertX(0.5, "ndc", "user"),
+         y0 = grconvertY(0.05, "ndc", "user"),
+         y1 = grconvertY(0.95, "ndc", "user"),
+         lwd = 2, col = "grey40")
+
+par(mfrow = c(1, 1), xpd = FALSE)
+```
+
+
+```{r}
+library(ggplot2)
+
+
+ggplot(data, aes(x = bcViews, y = lnSalary, colour = Play, shape = Play)) +
+  geom_point(alpha = 0.5) +
+  geom_smooth(method = "lm", se = FALSE, fullrange = TRUE) +
+  labs(title = "Log salary by log views",
+       x = "Log mean views",
+       y = "Log salary",
+       colour = "All Star Participation", shape = "All Star Participation") +
+  theme_classic()
+```
+

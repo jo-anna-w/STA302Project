@@ -13,7 +13,6 @@ dim(data)
 ```
 
 ```{r, fig.width=10, fig.height=4.5}
-# Put both plots side by side: 1 row, 2 columns
 par(mfrow = c(1, 2))
 
 hist(data$mean_views,
@@ -24,7 +23,7 @@ hist(data$mean_views,
      breaks = 200,
      xlim = c(0, 10000))
 
-# 2. Salary, leaving out the top 1% to shorten the tail
+#Salary, leaving out the top 1% to shorten the tail
 cap_s <- quantile(data$Salary, 0.99, na.rm = TRUE)
 hist(data$Salary[data$Salary <= cap_s] / 1e6,
      main = "Distribution of Salary",
@@ -33,7 +32,7 @@ hist(data$Salary[data$Salary <= cap_s] / 1e6,
      col = "lightblue",
      breaks = 30)
 
-# Go back to one plot per figure
+
 par(mfrow = c(1, 1))
 ```
 
@@ -61,7 +60,7 @@ data$bc1PTS <- bcPower(data$PTS + 1, -1/3)
 model3 <- lm(lnSalary ~ G + GS + bc1FT + TRB + bc1AST + bc1TOV + STL + BLK + PF + bc1PTS + lnviews + Play + lnviews:Play, data=data)
 summary(model3)
 
-#install.packages("car")   # run once
+#install.packages("car")
 library(car)
 vif(model3)
 e_hat3 <- resid(model3)
@@ -102,12 +101,6 @@ summary(final_model)
 e_hatf <- resid(final_model)
 y_hatf <- fitted(final_model)
 ```
-
-
-
-
-
-
 
 
 
